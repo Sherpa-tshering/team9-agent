@@ -38,7 +38,7 @@ Both files are in `logs/` on the machine that runs the bot. Git ignores the fold
 | `logs/personal_requests.jsonl` | Time, demo employee ID, request type (`personal` or `contract`), topic, whether a record was found, and the policy or record source. No Discord IDs, question text, or answers. | HR spot checks: which personal lookups ran, and when |
 | `logs/hr_tickets.jsonl` | Ticket number, time, status, the question text, language, demo employee ID, and Discord ID. | HR needs the question and the asker to answer the ticket |
 
-- Only the person who hosts the bot and the HR role in the demo may read these files. Do not share them in the Discord server or commit them.
+- Only the person who hosts the bot can read these local files. HR sees new tickets through the private ticket channel, not through the files. Do not share the files in the Discord server or commit them.
 - Keep them only for the duration of the course demo. Delete the `logs/` folder after the demo, or at the latest after 30 days.
 - Testers must not type real personal details into the bot. Tickets store the question as typed.
 
