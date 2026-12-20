@@ -14,6 +14,23 @@ Use these tested prompts during the demo. They are grouped by the workflow or po
 | Personal leave balance | How many vacation days do I have left? | Wie viele Urlaubstage habe ich noch? | `personal:leave_balance` |
 | Contract PDF | Please send me my employment contract. | Bitte sende mir meinen Arbeitsvertrag als PDF. | `contract:private_pdf` |
 | Payslip request | Can I see my payslip? | Kann ich meine Gehaltsabrechnung sehen? | `personal:payslip` |
-| Unsupported policy | What is the policy for payroll corrections? | Wie funktioniert die Buchung von Dienstreisen? | `fallback:no_policy_match` |
+| Unsupported question (HR ticket) | What is the policy for payroll corrections? | Wie funktioniert die Buchung von Dienstreisen? | `ticket:hr_ticket` |
+
+## Case: question the documents don't cover (HR ticket)
+
+This is required case 2 from the brief: the agent must not guess, and the question must reach HR.
+
+1. In `#hr-helpdesk`, type `/ask` and enter: `What is the policy for payroll corrections?`
+2. The bot finds no matching policy section, so it does not ask the model and does not guess.
+3. It creates an open ticket with the next number, for example `HR-0001`, and saves it in `logs/hr_tickets.jsonl` with the question, time, employee ID, and Discord ID.
+4. If `DISCORD_HR_TICKET_CHANNEL_ID` is set, the bot posts the ticket in that private HR channel.
+5. The asker gets a private reply: "I couldn't find this in the HR documents, so I won't guess. I created ticket HR-0001 and HR will get back to you." Nothing is posted in `#hr-helpdesk`.
+
+German works the same way: `Wie funktioniert die Buchung von Dienstreisen?` gets the reply in German with the ticket number.
+
+## AI notice and request log
+
+- Every answer the bot sends ends with a small line saying it is an AI assistant and that HR gives binding answers.
+- Every personal or contract request is written to `logs/personal_requests.jsonl` (time, Discord ID, employee ID, topic, question, answer) so HR can spot-check personal answers.
 
 When a policy section or workflow changes, add one English and one German prompt here and cover both in the automated tests. Personal answers and contract PDFs should stay private.
