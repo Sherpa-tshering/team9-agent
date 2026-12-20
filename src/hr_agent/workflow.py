@@ -39,13 +39,24 @@ TOKEN_ALIASES = {
     "arbeitsstunden": {"working", "hours"},
     "stunden": {"working", "hours"},
 }
-TICKET_ANSWER = (
+# The workflow only saves the ticket, so its answer makes no promise about HR.
+# The Discord bot switches to TICKET_HANDED_OFF once the ticket reached the HR channel.
+TICKET_SAVED = (
     "I couldn't find this in the HR documents, so I won't guess. "
-    "I created ticket {ticket_id} and HR will get back to you."
+    "I saved your question as ticket {ticket_id}. Please contact HR directly and mention {ticket_id}."
 )
-TICKET_ANSWER_DE = (
+TICKET_SAVED_DE = (
     "Dazu finde ich in den HR-Dokumenten nichts, deshalb rate ich nicht. "
-    "Ich habe das Ticket {ticket_id} erstellt, HR meldet sich bei dir."
+    "Ich habe deine Frage als Ticket {ticket_id} gespeichert. Bitte wende dich direkt an HR "
+    "und nenne {ticket_id}."
+)
+TICKET_HANDED_OFF = (
+    "I couldn't find this in the HR documents, so I won't guess. "
+    "I created ticket {ticket_id} and passed it to HR. HR will get back to you."
+)
+TICKET_HANDED_OFF_DE = (
+    "Dazu finde ich in den HR-Dokumenten nichts, deshalb rate ich nicht. "
+    "Ich habe das Ticket {ticket_id} erstellt und an HR weitergegeben. HR meldet sich bei dir."
 )
 
 
@@ -336,7 +347,7 @@ def _create_hr_ticket(state: HRState) -> dict[str, object]:
     }
     with TICKETS_FILE.open("a", encoding="utf-8") as tickets:
         tickets.write(json.dumps(ticket, ensure_ascii=False) + "\n")
-    template = TICKET_ANSWER_DE if language == "de" else TICKET_ANSWER
+    template = TICKET_SAVED_DE if language == "de" else TICKET_SAVED
     return {"answer": template.format(ticket_id=ticket_id), "sources": [], "ticket_id": ticket_id}
 
 

@@ -35,7 +35,7 @@ def test_uncovered_question_gets_hr_ticket_instead_of_guess():
 
     assert result["answer"] == (
         "I couldn't find this in the HR documents, so I won't guess. "
-        "I created ticket HR-0001 and HR will get back to you."
+        "I saved your question as ticket HR-0001. Please contact HR directly and mention HR-0001."
     )
     assert result["sources"] == []
 
@@ -163,7 +163,8 @@ def test_german_no_match_uses_german_fallback():
     assert result["ticket_id"] == "HR-0001"
     assert result["answer"] == (
         "Dazu finde ich in den HR-Dokumenten nichts, deshalb rate ich nicht. "
-        "Ich habe das Ticket HR-0001 erstellt, HR meldet sich bei dir."
+        "Ich habe deine Frage als Ticket HR-0001 gespeichert. Bitte wende dich direkt an HR "
+        "und nenne HR-0001."
     )
 
 
@@ -186,6 +187,7 @@ def test_unknown_question_creates_numbered_hr_ticket_without_calling_model():
     assert first["ticket_id"] == "HR-0001"
     assert second["ticket_id"] == "HR-0002"
     assert "HR-0001" in first["answer"] and "won't guess" in first["answer"]
+    assert "will get back to you" not in first["answer"]
     assert first["sources"] == []
     tickets = [json.loads(line) for line in workflow.TICKETS_FILE.read_text().splitlines()]
     assert tickets[0]["status"] == "open"

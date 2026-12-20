@@ -426,7 +426,7 @@ def test_unknown_question_creates_ticket_posts_to_hr_and_replies_privately():
     hr_post = ticket_channel.send.await_args.args[0]
     assert "HR-0001" in hr_post and "payroll corrections" in hr_post and "001" in hr_post
     reply = user.send.await_args.args[0]
-    assert "I created ticket HR-0001" in reply
+    assert "I created ticket HR-0001 and passed it to HR. HR will get back to you." in reply
     assert "I'm an AI assistant" in reply
     ticket = json.loads(workflow.TICKETS_FILE.read_text().splitlines()[0])
     assert ticket["discord_user_id"] == "123"
@@ -454,10 +454,42 @@ def test_personal_request_is_logged_for_spot_checks():
 
     asyncio.run(modal.on_submit(interaction))
 
-    entry = json.loads(discord_bot.AUDIT_LOG_FILE.read_text().splitlines()[0])
-    assert entry["discord_user_id"] == "123"
+    raw = discord_bot.AUDIT_LOG_FILE.read_text()
+    entry = json.loads(raw.splitlines()[0])
     assert entry["employee_id"] == "001"
+    assert entry["request_type"] == "personal"
     assert entry["topic"] == "leave_balance"
-    assert entry["question"] == "How many vacation days do I have left?"
-    assert "12 days" in entry["answer"]
+    assert entry["record_found"] is True
+    assert "123" not in raw
+    assert "vacation" not in raw
+    assert "12" not in raw.replace(entry["time"], "")
+    channel.send.assert_not_awaited()
+
+
+@pytest.mark.parametrize("ticket_channel_id, send_error", [(None, None), (77, RuntimeError("down"))])
+def test_ticket_reply_makes_no_hr_promise_without_successful_handoff(ticket_channel_id, send_error):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from hr_agent.discord_bot import AskHRModal, HRBot
+
+    bot = HRBot(1, 2, {"123": "001"}, ticket_channel_id=ticket_channel_id)
+    bot.get_channel = Mock(return_value=SimpleNamespace(send=AsyncMock(side_effect=send_error)))
+    modal = AskHRModal(bot)
+    modal.question._value = "What is the policy for payroll corrections?"
+    user = SimpleNamespace(id=123, mention="<@123>", send=AsyncMock())
+    channel = SimpleNamespace(send=AsyncMock())
+    interaction = SimpleNamespace(
+        guild_id=1, channel_id=2, user=user, channel=channel,
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+
+    asyncio.run(modal.on_submit(interaction))
+
+    reply = user.send.await_args.args[0]
+    assert "HR-0001" in reply
+    assert "will get back to you" not in reply
+    assert "contact HR directly" in reply
     channel.send.assert_not_awaited()

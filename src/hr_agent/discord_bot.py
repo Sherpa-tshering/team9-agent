@@ -14,7 +14,12 @@ from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
-from hr_agent.workflow import PROJECT_ROOT, build_graph
+from hr_agent.workflow import (
+    PROJECT_ROOT,
+    TICKET_HANDED_OFF,
+    TICKET_HANDED_OFF_DE,
+    build_graph,
+)
 
 logger = logging.getLogger(__name__)
 REGISTRATION_DENIAL = "This HR demo is available to registered Team9 members only."
@@ -28,7 +33,10 @@ def with_ai_notice(text: str, language: str = "en") -> str:
 
 
 def log_personal_request(**fields: object) -> None:
-    """Append one personal request and its answer to the log that HR spot-checks."""
+    """Append one personal request to the HR spot-check log.
+
+    Pass only metadata. Never pass Discord IDs, question text, or answers.
+    """
     entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fields}
     try:
         AUDIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -104,12 +112,10 @@ class AskHRModal(discord.ui.Modal, title="Ask HR"):
         language = result.get("language", "en")
         if intent in {"personal", "contract"}:
             log_personal_request(
-                discord_user_id=str(interaction.user.id),
                 employee_id=state.get("employee_id", ""),
-                intent=intent,
+                request_type=intent,
                 topic=result.get("personal_topic", ""),
-                question=question,
-                answer="Contract PDF sent by DM" if result.get("contract_pdf") else result.get("answer", ""),
+                record_found=bool(result.get("sources") or result.get("contract_pdf")),
                 sources=result.get("sources", []),
             )
         if intent == "contract":
@@ -156,8 +162,10 @@ class AskHRModal(discord.ui.Modal, title="Ask HR"):
                     if result.get("language") == "de"
                     else "Your Discord account is not linked to a fictional demo record."
                 )
-            if result.get("ticket_id"):
-                await self._post_ticket(interaction, result, state)
+            ticket_id = result.get("ticket_id")
+            if ticket_id and await self._post_ticket(interaction, result, state):
+                template = TICKET_HANDED_OFF_DE if language == "de" else TICKET_HANDED_OFF
+                answer = template.format(ticket_id=ticket_id)
             await self._send_privately(interaction, with_ai_notice(answer, language))
             return
 
@@ -191,11 +199,11 @@ class AskHRModal(discord.ui.Modal, title="Ask HR"):
 
     async def _post_ticket(
         self, interaction: discord.Interaction, result: dict, state: dict[str, str]
-    ) -> None:
-        """Show the new ticket to HR in the private ticket channel, if one is set."""
+    ) -> bool:
+        """Post the new ticket in the HR-only channel. Return True only if HR received it."""
         bot = self.bot
         if not bot.ticket_channel_id:
-            return
+            return False
         employee_id = state.get("employee_id", "unknown")
         message = (
             f"🎫 **{result['ticket_id']}** (open) from {interaction.user.mention}, "
@@ -208,6 +216,8 @@ class AskHRModal(discord.ui.Modal, title="Ask HR"):
             await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             logger.exception("Could not post ticket %s to the HR ticket channel", result["ticket_id"])
+            return False
+        return True
 
     async def _send_privately(self, interaction: discord.Interaction, answer: str) -> None:
         try:

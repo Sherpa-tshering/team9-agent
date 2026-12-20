@@ -12,9 +12,9 @@ Team9's 10 employees need one place to ask HR questions and get consistent answe
 - Handle questions in English or German.
 - Privately look up the remaining annual leave for one of four mapped demo employees.
 - Create a one-page fictional contract from a fixed template and send it by DM. The PDF uses the demo employee's name, job title, hours, and salary, plus the generation date and time. The model does not write the contract.
-- Create an HR ticket (`HR-0001`, `HR-0002`, ...) when no policy covers a question, instead of guessing. The ticket is saved in `logs/hr_tickets.jsonl` and, if configured, posted in a private HR channel. The asker gets the ticket number privately.
+- Create an HR ticket (`HR-0001`, `HR-0002`, ...) when no policy covers a question, instead of guessing. The ticket is saved in `logs/hr_tickets.jsonl` and posted in an HR-only channel. The asker gets the ticket number privately.
 - End every answer with a short notice that the bot is an AI assistant and HR gives binding answers.
-- Log every personal or contract request and its answer in `logs/personal_requests.jsonl` so HR can spot-check them.
+- Log every personal or contract request in `logs/personal_requests.jsonl` (type, topic, demo employee ID, time; no message text or Discord IDs) so HR can spot-check them.
 
 Payslips and personal work-hour or notice-period records are not included.
 
@@ -26,10 +26,21 @@ See the [demo question guide](docs/demo-questions.md) for tested English and Ger
 2. The bot opens a private form for the question.
 3. For general questions, it looks up a rule, posts the cited answer and source link in `#hr-helpdesk`, and mentions the asker. The question text stays private.
 4. For personal questions, it checks the fictional employee record and replies privately. Contract requests create a PDF from the local template and send it by DM only. If the DM fails, the bot reports that privately without posting the file.
-5. If it cannot find an answer in the rules, it does not guess. It creates an open HR ticket, posts it in the HR ticket channel (if set), and tells the asker the ticket number privately.
-6. Personal and contract requests are logged with the question and answer for HR spot checks.
+5. If it cannot find an answer in the rules, it does not guess. It creates an open HR ticket and posts it in the HR-only ticket channel. Only when that post succeeds does the asker hear "HR will get back to you". Otherwise the asker is told to contact HR with the ticket number.
+6. Personal and contract requests are logged for HR spot checks, without names, Discord IDs, or message text.
 
-Tickets and the request log are local files in `logs/`, which git ignores. They contain demo data only.
+### Local logs: what they hold, who reads them, how long they are kept
+
+Both files are in `logs/` on the machine that runs the bot. Git ignores the folder, so they are never committed.
+
+| File | Contents | Purpose |
+| --- | --- | --- |
+| `logs/personal_requests.jsonl` | Time, demo employee ID, request type (`personal` or `contract`), topic, whether a record was found, and the policy or record source. No Discord IDs, question text, or answers. | HR spot checks: which personal lookups ran, and when |
+| `logs/hr_tickets.jsonl` | Ticket number, time, status, the question text, language, demo employee ID, and Discord ID. | HR needs the question and the asker to answer the ticket |
+
+- Only the person who hosts the bot and the HR role in the demo may read these files. Do not share them in the Discord server or commit them.
+- Keep them only for the duration of the course demo. Delete the `logs/` folder after the demo, or at the latest after 30 days.
+- Testers must not type real personal details into the bot. Tickets store the question as typed.
 
 ## Workflow
 ![Excalidraw workflow diagram](media/hr-helpdesk-workflow.svg)
@@ -107,13 +118,15 @@ DISCORD_HR_CHANNEL_ID=your-hr-helpdesk-channel-id
 DISCORD_HR_USER_MAP=your-discord-user-id=001
 ```
 
-Separate multiple mappings with commas.
+Separate multiple mappings with commas. This allowlist selects a fictional record, it does not verify a real employment identity. Do not add real HR data.
 
-7. Optional: create a private channel such as `#hr-tickets` that only HR can see, give the bot `View Channels` and `Send Messages` there, and set its ID. New HR tickets are posted there. Without it, tickets are only saved in `logs/hr_tickets.jsonl`.
+7. Optional but needed for the HR hand-off: create a private channel such as `#hr-tickets`, give the bot `View Channels` and `Send Messages` there, and set its ID. New HR tickets are posted there with the question and a mention of the asker, so **only HR may see this channel**. Check that `@everyone` cannot view it.
 
 ```dotenv
 DISCORD_HR_TICKET_CHANNEL_ID=your-hr-tickets-channel-id
-``` This allowlist selects a fictional record, it does not verify a real employment identity. Do not add real HR data.
+```
+
+If the channel is not set or the post fails, the ticket is only saved in `logs/hr_tickets.jsonl`. The bot then does not promise an HR reply. It tells the asker to contact HR directly and give the ticket number.
 
 ## Test on the CLI
 
